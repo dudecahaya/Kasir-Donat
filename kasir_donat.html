@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kasir Donat - Aplikasi POS</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            creamy: '#FCFBF7',
+            darkamber: '#451A03',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    /* Kustomisasi scrollbar agar cantik di HP dan Desktop */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #FCFBF7;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #FED7AA;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #FCA5A5;
+    }
+  </style>
+</head>
+<body class="bg-creamy text-darkamber min-h-screen flex flex-col antialiased">
+
+  <!-- TOAST NOTIFICATION BANNER -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- CUSTOM CONFIRMATION MODAL -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-amber-950/40 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl p-6 max-w-md w-full border border-orange-100 shadow-xl space-y-4 transform scale-95 transition-all duration-200">
+      <div class="flex items-start gap-3">
+        <div class="p-2.5 rounded-full bg-rose-50 text-rose-500 shrink-0">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 id="modal-title" class="text-lg font-bold text-darkamber">Konfirmasi</h3>
+          <p id="modal-message" class="text-sm text-amber-900/70 mt-1 leading-relaxed">Apakah Anda yakin?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button id="modal-btn-cancel" class="px-4 py-2 text-xs font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 rounded-xl transition-colors">
+          Batal
+        </button>
+        <button id="modal-btn-confirm" class="px-4 py-2 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-xl shadow-sm transition-colors">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEADER BAR -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-orange-100/60 shadow-sm px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+      
+      <!-- Logo Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center border border-rose-200 shadow-inner">
+          <span class="text-xl">🍩</span>
+        </div>
+        <div class="text-center sm:text-left">
+          <h1 class="text-xl font-black tracking-tight text-darkamber">
+            Kasir <span class="text-rose-500">Donat</span>
+          </h1>
+          <p class="text-[10px] text-amber-800/70 font-semibold uppercase tracking-wider">Aplikasi POS Manajemen Cafe</p>
+        </div>
+      </div>
+
+      <!-- Navigation Controls -->
+      <nav class="flex items-center bg-amber-100/40 p-1 rounded-xl border border-amber-200/50 w-full sm:w-auto">
+        <button onclick="switchTab('cashier')" id="nav-cashier" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-rose-600 shadow-xs">
+          <i data-lucide="utensils" class="w-4 h-4"></i>
+          <span>Kasir POS</span>
+        </button>
+        <button onclick="switchTab('menu_setup')" id="nav-menu_setup" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-amber-900/80 hover:text-amber-950 hover:bg-white/40">
+          <i data-lucide="coffee" class="w-4 h-4"></i>
+          <span>Atur Menu</span>
+        </button>
+        <button onclick="switchTab('history')" id="nav-history" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-amber-900/80 hover:text-amber-950 hover:bg-white/40 relative">
+          <i data-lucide="trending-up" class="w-4 h-4"></i>
+          <span>Riwayat</span>
+          <span id="badge-tx-count" class="hidden ml-1.5 bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-7xl mx-auto w-full p-4">
+    
+    <!-- ============================================== -->
+    <!-- 1. TAB KASIR (POS) -->
+    <!-- ============================================== -->
+    <div id="tab-content-cashier" class="space-y-4">
+      
+      <!-- Mobile-Only Dual Pane Switcher (Tampil hanya di layar HP kecil/Android) -->
+      <div class="flex md:hidden bg-amber-100/40 p-1 rounded-xl border border-amber-200/40 mb-2">
+        <button onclick="switchMobilePOSView('menu')" id="btn-mobile-view-menu" class="flex-1 py-2 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-1.5 bg-white text-rose-600 shadow-xs">
+          <span>🍩 Menu</span>
+          <span id="mobile-menu-count-badge" class="bg-amber-100 text-amber-950 px-1.5 py-0.5 text-[9px] rounded-md font-bold">0</span>
+        </button>
+        <button onclick="switchMobilePOSView('cart')" id="btn-mobile-view-cart" class="flex-1 py-2 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-1.5 text-amber-950/70">
+          <span>🛒 Keranjang</span>
+          <span id="mobile-cart-count-badge" class="hidden bg-rose-500 text-white px-1.5 py-0.5 text-[9px] rounded-full font-black">0</span>
+        </button>
+      </div>
+
+      <!-- Main Split Layout -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        
+        <!-- Left Column: Menu Items Selection -->
+        <div id="pos-menu-column" class="md:col-span-7 lg:col-span-8 space-y-4 block">
+          <div>
+            <h2 class="text-lg font-bold text-darkamber">Pilih Varian Donat &amp; Minuman</h2>
+            <p class="text-xs text-amber-800/70">Ketuk untuk memasukkan ke dalam pesanan kasir</p>
+          </div>
+
+          <!-- Menu Grid Container -->
+          <div id="pos-menu-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <!-- Diisi secara dinamis oleh JavaScript -->
+          </div>
+        </div>
+
+        <!-- Right Column: Order Cart Panel -->
+        <div id="pos-cart-column" class="hidden md:flex md:col-span-5 lg:col-span-4 bg-white border border-orange-100/80 rounded-3xl shadow-sm overflow-hidden flex-col sticky top-20">
+          
+          <!-- Cart Header -->
+          <div class="p-4 bg-rose-50/60 border-b border-rose-100 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">🛒</span>
+              <h2 class="font-bold text-darkamber text-sm">Keranjang Pesanan</h2>
+            </div>
+            <button onclick="resetOrderWithConfirm()" id="btn-reset-order" class="hidden flex items-center gap-1 text-[10px] sm:text-xs text-rose-600 hover:text-rose-700 font-bold bg-white hover:bg-rose-50 px-2 py-1 rounded-lg border border-rose-100 transition-all shadow-2xs">
+              <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+              Reset
+            </button>
+          </div>
+
+          <!-- Customer Input -->
+          <div class="p-3 bg-amber-50/20 border-b border-orange-100/40">
+            <input
+              type="text"
+              id="input-customer-name"
+              placeholder="Nama Pelanggan (opsional)"
+              class="w-full text-xs bg-white border border-amber-200/50 rounded-xl px-3 py-2 text-darkamber focus:outline-none focus:border-rose-400 placeholder:text-amber-800/40 font-semibold"
+            />
+          </div>
+
+          <!-- Cart Items Container -->
+          <div id="cart-items-container" class="flex-1 overflow-y-auto max-h-[350px] md:max-h-[400px] p-3 space-y-2.5">
+            <!-- Diisi secara dinamis oleh JavaScript -->
+          </div>
+
+          <!-- Calculation and Payment Area -->
+          <div class="bg-amber-50/30 border-t border-orange-100 p-4 space-y-4">
+            
+            <!-- Total Bill -->
+            <div class="flex justify-between items-center text-darkamber">
+              <span class="text-xs font-bold text-amber-800">TOTAL TAGIHAN</span>
+              <span id="cart-total-display" class="text-lg sm:text-xl font-black text-darkamber">Rp 0</span>
+            </div>
+
+            <!-- Form Bayar -->
+            <div id="payment-section" class="hidden space-y-3">
+              <div>
+                <label class="block text-[10px] font-black text-amber-900 mb-1 tracking-wider uppercase">
+                  Jumlah Pembayaran Tunai (Rp)
+                </label>
+                <div class="relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-black text-amber-800/50">
+                    Rp
+                  </span>
+                  <input
+                    type="number"
+                    id="input-cash-amount"
+                    placeholder="Ketik uang tunai..."
+                    class="w-full text-xs sm:text-sm font-extrabold bg-white border border-amber-300 rounded-xl pl-9 pr-3 py-2.5 text-darkamber focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-400 placeholder:text-amber-800/30"
+                  />
+                </div>
+              </div>
+
+              <!-- Presets Tombol Cepat -->
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" onclick="setCashPreset('exact')" class="text-[10px] font-extrabold bg-white border border-amber-200 hover:border-amber-300 rounded-lg py-1.5 text-darkamber text-center">Pas</button>
+                <button type="button" onclick="setCashPreset(20000)" class="text-[10px] font-extrabold bg-white border border-amber-200 hover:border-amber-300 rounded-lg py-1.5 text-darkamber text-center">20rb</button>
+                <button type="button" onclick="setCashPreset(50000)" class="text-[10px] font-extrabold bg-white border border-amber-200 hover:border-amber-300 rounded-lg py-1.5 text-darkamber text-center">50rb</button>
+                <button type="button" onclick="setCashPreset(100000)" class="text-[10px] font-extrabold bg-white border border-amber-200 hover:border-amber-300 rounded-lg py-1.5 text-darkamber text-center">100rb</button>
+              </div>
+
+              <!-- Kembalian Info -->
+              <div id="change-display-container" class="hidden bg-emerald-50 border border-emerald-100 rounded-xl p-2.5 flex justify-between items-center">
+                <span class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">Kembalian:</span>
+                <span id="change-value-display" class="text-sm font-black text-emerald-800">Rp 0</span>
+              </div>
+
+              <!-- Submit Button -->
+              <button onclick="saveTransaction(event)" class="w-full bg-rose-500 hover:bg-rose-600 text-white font-black text-xs tracking-wider uppercase py-3 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                Simpan Transaksi
+              </button>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ============================================== -->
+    <!-- 2. TAB ATUR MENU -->
+    <!-- ============================================== -->
+    <div id="tab-content-menu_setup" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- Left side: Form Input Menu -->
+      <div class="lg:col-span-5 xl:col-span-4 bg-white border border-orange-100/80 rounded-3xl p-5 shadow-sm space-y-4">
+        <div>
+          <h2 id="menu-form-title" class="text-lg font-bold text-darkamber">Tambah Menu Jualan</h2>
+          <p id="menu-form-desc" class="text-xs text-amber-800/70">Daftarkan variasi donat atau minuman baru untuk POS kasir Anda</p>
+        </div>
+
+        <form id="menu-form" onsubmit="handleMenuSubmit(event)" class="space-y-4">
+          <input type="hidden" id="edit-item-id" value="">
+          
+          <div>
+            <label class="block text-xs font-bold text-amber-900 mb-1">Nama Menu</label>
+            <input
+              type="text"
+              id="input-menu-name"
+              required
+              placeholder="Contoh: Donut Choco Almond"
+              class="w-full text-xs font-semibold bg-[#FCFBF7] border border-amber-200 rounded-xl px-3.5 py-2.5 text-darkamber focus:outline-none focus:border-rose-400"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-amber-900 mb-1">Harga Jual (Rupiah)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-800/60">
+                Rp
+              </span>
+              <input
+                type="number"
+                id="input-menu-price"
+                required
+                min="1"
+                placeholder="Contoh: 15000"
+                class="w-full text-xs font-extrabold bg-[#FCFBF7] border border-amber-200 rounded-xl pl-9 pr-3 py-2.5 text-darkamber focus:outline-none focus:border-rose-400"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-amber-900 mb-1">Kategori</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                id="btn-category-donut"
+                onclick="setFormCategory('donut')"
+                class="py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-rose-50 text-rose-700 border-rose-300"
+              >
+                🍩 Donut
+              </button>
+              <button
+                type="button"
+                id="btn-category-beverage"
+                onclick="setFormCategory('beverage')"
+                class="py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-white text-darkamber border-amber-200"
+              >
+                🥤 Minuman
+              </button>
+            </div>
+          </div>
+
+          <div class="flex gap-2 pt-2">
+            <button
+              type="submit"
+              id="btn-submit-menu"
+              class="flex-1 bg-amber-950 text-white hover:bg-rose-600 font-bold text-xs py-2.5 rounded-xl transition-all shadow-sm"
+            >
+              Simpan Menu
+            </button>
+            <button
+              type="button"
+              id="btn-cancel-edit"
+              onclick="cancelMenuEdit()"
+              class="hidden bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs py-2.5 px-4 rounded-xl transition-all"
+            >
+              Batal
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Right side: Database List Menu -->
+      <div class="lg:col-span-7 xl:col-span-8 space-y-4">
+        <div>
+          <h2 class="text-lg font-bold text-darkamber">Database Menu Jualan</h2>
+          <p class="text-xs text-amber-800/70">Daftar lengkap seluruh produk aktif yang terdaftar</p>
+        </div>
+
+        <div class="bg-white border border-orange-100/80 rounded-3xl shadow-sm overflow-hidden">
+          <div id="menu-db-empty" class="p-8 text-center text-amber-800/40 text-xs font-semibold">
+            Belum ada menu di database. Silakan isi form di samping kiri untuk memulai.
+          </div>
+          <div id="menu-db-table-container" class="hidden overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-amber-50/50 border-b border-orange-100 text-amber-900 font-bold">
+                  <th class="p-4">Jenis</th>
+                  <th class="p-4">Nama Produk</th>
+                  <th class="p-4">Harga</th>
+                  <th class="p-4 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="menu-db-table-body" class="divide-y divide-orange-50/50">
+                <!-- Diisi dinamis -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ============================================== -->
+    <!-- 3. TAB RIWAYAT TRANSAKSI -->
+    <!-- ============================================== -->
+    <div id="tab-content-history" class="hidden space-y-6">
+      
+      <!-- Summary KPI Dashboard -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        
+        <div class="bg-white border border-rose-100 rounded-3xl p-5 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-[10px] font-black text-rose-500 tracking-wider uppercase">Hari Ini</p>
+            <p id="kpi-revenue" class="text-xl sm:text-2xl font-black text-darkamber mt-1">Rp 0</p>
+            <p class="text-xs text-amber-800/60 mt-0.5">Total pendapatan bersih hari ini</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center text-xl">
+            💰
+          </div>
+        </div>
+
+        <div class="bg-white border border-orange-100 rounded-3xl p-5 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-[10px] font-black text-orange-500 tracking-wider uppercase">Total Bill</p>
+            <p id="kpi-bill-count" class="text-xl sm:text-2xl font-black text-darkamber mt-1">0</p>
+            <p class="text-xs text-amber-800/60 mt-0.5">Transaksi sukses tersimpan</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-xl">
+            📄
+          </div>
+        </div>
+
+        <div class="bg-white border border-amber-100 rounded-3xl p-5 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-[10px] font-black text-amber-700 tracking-wider uppercase">Rerata Pendapatan</p>
+            <p id="kpi-average" class="text-xl sm:text-2xl font-black text-darkamber mt-1">Rp 0</p>
+            <p class="text-xs text-amber-800/60 mt-0.5">Nilai rata-rata per transaksi</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-amber-50/50 flex items-center justify-center text-xl">
+            📊
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Receipt Log list -->
+      <div class="space-y-4">
+        <div class="flex justify-between items-center px-1">
+          <div>
+            <h2 class="text-lg font-bold text-darkamber">Catatan Jurnal Kasir</h2>
+            <p class="text-xs text-amber-800/70">Daftar riwayat transaksi jualan hari ini</p>
+          </div>
+          <button onclick="clearAllTransactionsConfirm()" id="btn-clear-history" class="hidden text-[10px] font-black text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-100 px-3 py-1.5 rounded-xl transition-colors">
+            Reset Jurnal
+          </button>
+        </div>
+
+        <div id="history-empty-container" class="bg-white border border-orange-100/80 rounded-3xl p-12 text-center max-w-lg mx-auto shadow-xs">
+          <span class="text-4xl mb-3 block">📭</span>
+          <h3 class="font-bold text-amber-900">Belum Ada Transaksi Tercatat</h3>
+          <p class="text-xs text-amber-800/60 mt-1 mb-5">
+            Setelah kasir menyimpan pembayaran di POS, struk transaksinya akan tercatat secara otomatis di sini.
+          </p>
+          <button onclick="switchTab('cashier'); switchMobilePOSView('menu');" class="bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs py-2.5 px-5 rounded-xl shadow-sm transition-all">
+            Buka Layar Kasir
+          </button>
+        </div>
+
+        <div id="history-list" class="hidden bg-white border border-orange-100/80 rounded-3xl shadow-sm overflow-hidden divide-y divide-orange-100/30">
+          <!-- Diisi dinamis -->
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="mt-12 bg-white border-t border-orange-100/50 py-6 text-center text-xs text-amber-800/60">
+    <p class="font-bold">☕ Kasir Donat POS System</p>
+    <p class="text-[10px] text-amber-800/40 mt-1">Dirancang khusus untuk kenyamanan operasional kasir via smartphone, tablet, dan laptop.</p>
+  </footer>
+
+  <!-- ============================================== -->
+  <!-- JAVASCRIPT LOGIC (STATE MANAGEMENT) -->
+  <!-- ============================================== -->
+  <script>
+    // --- 1. STATE GLOBAL ---
+    let menuItems = [];
+    let cart = [];
+    let transactions = [];
+    
+    let activeTab = 'cashier'; // cashier | menu_setup | history
+    let posMobileView = 'menu'; // menu | cart
+    let formCategory = 'donut'; // donut | beverage
+
+    // Referensi Unik Modal untuk fungsi konfirmasi
+    let currentConfirmAction = null;
+
+    // --- 2. FORMAT RUPIAH HELPER ---
+    function formatIDR(num) {
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }).format(num).replace('IDR', 'Rp');
+    }
+
+    // --- 3. TOAST NOTIFICATION ---
+    function showNotification(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      
+      const toast = document.createElement('div');
+      toast.className = `flex items-center px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-semibold transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto`;
+      
+      if (type === 'error') {
+        toast.className += ' bg-rose-50 text-rose-800 border-rose-200';
+      } else if (type === 'info') {
+        toast.className += ' bg-amber-50 text-amber-900 border-amber-200';
+      } else {
+        toast.className += ' bg-emerald-50 text-emerald-800 border-emerald-100';
+      }
+      
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      // Trigger animation
+      setTimeout(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      }, 50);
+
+      // Auto destroy
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // --- 4. CUSTOM CONFIRMATION MODAL ---
+    function triggerConfirm(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('modal-title').innerText = title;
+      document.getElementById('modal-message').innerText = message;
+      
+      modal.classList.remove('hidden');
+      
+      currentConfirmAction = () => {
+        onConfirm();
+        modal.classList.add('hidden');
+      };
+    }
+
+    // Event listeners untuk modal konfirmasi
+    document.getElementById('modal-btn-confirm').addEventListener('click', () => {
+      if (currentConfirmAction) currentConfirmAction();
+    });
+    document.getElementById('modal-btn-cancel').addEventListener('click', () => {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      currentConfirmAction = null;
+    });
+
+    // --- 5. INITIALIZATION & STORAGE LOAD ---
+    window.onload = function() {
+      // Load Menu dari localStorage (Default kosong [])
+      const savedMenu = localStorage.getItem('v3_donut_menu');
+      menuItems = savedMenu ? JSON.parse(savedMenu) : [];
+
+      // Load Transaksi dari localStorage
+      const savedTx = localStorage.getItem('v3_donut_tx');
+      transactions = savedTx ? JSON.parse(savedTx) : [];
+
+      // Render awal aplikasi
+      updateAppUI();
+      lucide.createIcons();
+    };
+
+    // Sinkronisasi data ke LocalStorage
+    function saveToStorage() {
+      localStorage.setItem('v3_donut_menu', JSON.stringify(menuItems));
+      localStorage.setItem('v3_donut_tx', JSON.stringify(transactions));
+    }
+
+    // --- 6. TAB NAVIGATION SYSTEM ---
+    function switchTab(tabId) {
+      activeTab = tabId;
+      
+      // Update Tab button active state styling
+      const tabs = ['cashier', 'menu_setup', 'history'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`nav-${t}`);
+        if (t === tabId) {
+          btn.className = "flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-rose-600 shadow-xs";
+        } else {
+          btn.className = "flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-amber-900/80 hover:text-amber-950 hover:bg-white/40";
+        }
+        
+        // Hide / Show tab content
+        const section = document.getElementById(`tab-content-${t}`);
+        if (t === tabId) {
+          section.classList.remove('hidden');
+          if (t === 'menu_setup') section.classList.add('grid');
+        } else {
+          section.classList.add('hidden');
+          section.classList.remove('grid');
+        }
+      });
+
+      // Render tab-specific layouts
+      updateAppUI();
+    }
+
+    // Switch View POS khusus handphone
+    function switchMobilePOSView(viewId) {
+      posMobileView = viewId;
+      const btnMenu = document.getElementById('btn-mobile-view-menu');
+      const btnCart = document.getElementById('btn-mobile-view-cart');
+      const colMenu = document.getElementById('pos-menu-column');
+      const colCart = document.getElementById('pos-cart-column');
+
+      if (viewId === 'menu') {
+        btnMenu.className = "flex-1 py-2 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-1.5 bg-white text-rose-600 shadow-xs";
+        btnCart.className = "flex-1 py-2 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-1.5 text-amber-950/70";
+        colMenu.className = "md:col-span-7 lg:col-span-8 space-y-4 block";
+        colCart.className = "hidden md:flex md:col-span-5 lg:col-span-4 bg-white border border-orange-100/80 rounded-3xl shadow-sm overflow-hidden flex-col sticky top-20";
+      } else {
+        btnCart.className = "flex-1 py-2 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-1.5 bg-white text-rose-600 shadow-xs";
+        btnMenu.className = "flex-1 py-2 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-1.5 text-amber-950/70";
+        colMenu.className = "hidden md:block md:col-span-7 lg:col-span-8 space-y-4";
+        colCart.className = "flex md:col-span-5 lg:col-span-4 bg-white border border-orange-100/80 rounded-3xl shadow-sm overflow-hidden flex-col sticky top-20 w-full";
+      }
+    }
+
+    // --- 7. CORE RENDERING ENGINE ---
+    function updateAppUI() {
+      saveToStorage();
+
+      // Render sesuai Tab yang aktif
+      if (activeTab === 'cashier') {
+        renderPOSMenu();
+        renderPOSCart();
+      } else if (activeTab === 'menu_setup') {
+        renderMenuSetupTable();
+      } else if (activeTab === 'history') {
+        renderHistory();
+      }
+
+      // Update notifications/badges
+      const badgeCount = document.getElementById('badge-tx-count');
+      const todayTx = getTodayTransactions();
+      if (todayTx.length > 0) {
+        badgeCount.innerText = todayTx.length;
+        badgeCount.classList.remove('hidden');
+      } else {
+        badgeCount.classList.add('hidden');
+      }
+
+      // Re-trigger icon rendering
+      lucide.createIcons();
+    }
+
+    // --- 8. POS RENDERING & LOGIC ---
+    function renderPOSMenu() {
+      const container = document.getElementById('pos-menu-grid');
+      const countBadge = document.getElementById('mobile-menu-count-badge');
+      
+      countBadge.innerText = menuItems.length;
+
+      if (menuItems.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full bg-white border border-dashed border-amber-200/80 rounded-3xl p-10 text-center shadow-sm">
+            <span class="text-5xl block mb-3">🥐</span>
+            <h3 class="font-bold text-amber-900 text-sm sm:text-base">Belum Ada Menu Terdaftar</h3>
+            <p class="text-xs text-amber-800/60 max-w-sm mx-auto mt-1 mb-5">
+              Sistem mendeteksi database menu masih kosong. Mari tambahkan produk jualan pertama Anda melalui tab Atur Menu.
+            </p>
+            <button onclick="switchTab('menu_setup')" class="bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold py-2 px-4 rounded-xl transition-colors shadow-sm">
+              Buka Atur Menu
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      let html = '';
+      menuItems.forEach(item => {
+        const cartItem = cart.find(c => c.id === item.id);
+        const countInCart = cartItem ? cartItem.quantity : 0;
+        
+        html += `
+          <button onclick="addToCart('${item.id}')" class="group relative bg-white border border-amber-200/50 hover:border-rose-300 rounded-2xl p-4 text-left shadow-sm hover:shadow transition-all flex flex-col justify-between h-32 focus:outline-none focus:ring-2 focus:ring-rose-200/60">
+            ${countInCart > 0 ? `
+              <span class="absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] font-black w-6 h-6 rounded-full flex items-center justify-center shadow-md animate-bounce">
+                ${countInCart}
+              </span>
+            ` : ''}
+            
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xl">${item.category === 'donut' ? '🍩' : '🥤'}</span>
+              <span class="text-[10px] font-bold text-amber-900/60 bg-amber-50 px-2 py-0.5 rounded-md uppercase tracking-wide">
+                ${item.category === 'donut' ? 'donut' : 'minum'}
+              </span>
+            </div>
+
+            <div class="mt-2">
+              <h3 class="font-bold text-darkamber text-xs sm:text-sm leading-tight line-clamp-2 group-hover:text-rose-600 transition-colors">
+                ${item.name}
+              </h3>
+              <p class="text-xs sm:text-sm font-black text-amber-900 mt-0.5">
+                ${formatIDR(item.price)}
+              </p>
+            </div>
+          </button>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderPOSCart() {
+      const container = document.getElementById('cart-items-container');
+      const mobileBadge = document.getElementById('mobile-cart-count-badge');
+      const resetBtn = document.getElementById('btn-reset-order');
+      const totalDisplay = document.getElementById('cart-total-display');
+      const paymentSec = document.getElementById('payment-section');
+
+      const totalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
+      const subtotal = cart.reduce((total, item) => total + (item.price * item.quantity), 0);
+
+      // Update mobile badge
+      if (totalItems > 0) {
+        mobileBadge.innerText = totalItems;
+        mobileBadge.classList.remove('hidden');
+        resetBtn.classList.remove('hidden');
+        paymentSec.classList.remove('hidden');
+      } else {
+        mobileBadge.classList.add('hidden');
+        resetBtn.classList.add('hidden');
+        paymentSec.classList.add('hidden');
+      }
+
+      totalDisplay.innerText = formatIDR(subtotal);
+
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-amber-800/50 flex flex-col items-center">
+            <span class="text-4xl mb-2">🛍️</span>
+            <p class="text-xs sm:text-sm font-bold">Keranjang Masih Kosong</p>
+            <p class="text-[10px] text-amber-800/40 mt-0.5">Ketuk menu di samping kiri untuk memesan</p>
+          </div>
+        `;
+        // Kosongkan input bayar jika keranjang kosong
+        document.getElementById('input-cash-amount').value = '';
+        document.getElementById('change-display-container').classList.add('hidden');
+        return;
+      }
+
+      let html = '';
+      cart.forEach(item => {
+        html += `
+          <div class="flex flex-col gap-2 p-3 rounded-2xl bg-orange-50/25 border border-orange-100/40 hover:bg-orange-50/50 transition-colors">
+            <div class="flex justify-between items-start gap-2">
+              <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-bold text-darkamber break-words leading-tight">${item.name}</p>
+                <p class="text-[10px] font-semibold text-amber-800/60 mt-0.5">${formatIDR(item.price)}</p>
+              </div>
+              <button onclick="removeFromCartConfirm('${item.id}', '${item.name}')" class="text-amber-800/40 hover:text-rose-500 p-1 shrink-0">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-dashed border-orange-100">
+              <div class="flex items-center bg-white border border-amber-200 rounded-lg overflow-hidden">
+                <button onclick="updateCartQty('${item.id}', -1)" class="p-1 px-2.5 text-darkamber hover:bg-rose-50 hover:text-rose-600 transition-colors">
+                  <i data-lucide="minus" class="w-3 h-3"></i>
+                </button>
+                <span class="px-2 text-xs font-bold text-darkamber min-w-[20px] text-center">${item.quantity}</span>
+                <button onclick="updateCartQty('${item.id}', 1)" class="p-1 px-2.5 text-darkamber hover:bg-rose-50 hover:text-rose-600 transition-colors">
+                  <i data-lucide="plus" class="w-3 h-3"></i>
+                </button>
+              </div>
+              <div class="text-right">
+                <span class="text-xs font-extrabold text-darkamber">${formatIDR(item.price * item.quantity)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      container.innerHTML = html;
+
+      // Event Listener input pembayaran untuk update kembalian secara interaktif
+      const cashInput = document.getElementById('input-cash-amount');
+      cashInput.oninput = function() {
+        calculateChange();
+      };
+      
+      calculateChange();
+      lucide.createIcons();
+    }
+
+    // --- 9. POS ACTIONS ---
+    function addToCart(itemId) {
+      const item = menuItems.find(i => i.id === itemId);
+      if (!item) return;
+
+      const existing = cart.find(c => c.id === itemId);
+      if (existing) {
+        existing.quantity += 1;
+      } else {
+        cart.push({ ...item, quantity: 1 });
+      }
+
+      showNotification(`Ditambahkan: ${item.name}`, 'success');
+      updateAppUI();
+    }
+
+    function updateCartQty(itemId, delta) {
+      const item = cart.find(c => c.id === itemId);
+      if (!item) return;
+
+      item.quantity += delta;
+      if (item.quantity <= 0) {
+        cart = cart.filter(c => c.id !== itemId);
+        showNotification('Item dihapus dari keranjang', 'info');
+      }
+      updateAppUI();
+    }
+
+    function removeFromCartConfirm(itemId, itemName) {
+      triggerConfirm(
+        'Hapus Item',
+        `Keluarkan "${itemName}" dari keranjang belanja kasir?`,
+        () => {
+          cart = cart.filter(c => c.id !== itemId);
+          showNotification('Item berhasil dikeluarkan', 'info');
+          updateAppUI();
+        }
+      );
+    }
+
+    function resetOrderWithConfirm() {
+      if (cart.length === 0) return;
+      triggerConfirm(
+        'Kosongkan Keranjang',
+        'Apakah Anda yakin ingin membatalkan semua pesanan aktif ini?',
+        () => {
+          cart = [];
+          document.getElementById('input-cash-amount').value = '';
+          document.getElementById('input-customer-name').value = '';
+          showNotification('Pesanan dibersihkan', 'info');
+          updateAppUI();
+        }
+      );
+    }
+
+    function setCashPreset(amount) {
+      const subtotal = cart.reduce((total, item) => total + (item.price * item.quantity), 0);
+      if (amount === 'exact') {
+        document.getElementById('input-cash-amount').value = subtotal;
+      } else {
+        document.getElementById('input-cash-amount').value = amount;
+      }
+      calculateChange();
+    }
+
+    function calculateChange() {
+      const subtotal = cart.reduce((total, item) => total + (item.price * item.quantity), 0);
+      const cashAmount = parseFloat(document.getElementById('input-cash-amount').value) || 0;
+      const changeContainer = document.getElementById('change-display-container');
+      const changeValDisplay = document.getElementById('change-value-display');
+
+      if (cashAmount >= subtotal && subtotal > 0) {
+        const change = cashAmount - subtotal;
+        changeValDisplay.innerText = formatIDR(change);
+        changeContainer.classList.remove('hidden');
+      } else {
+        changeContainer.classList.add('hidden');
+      }
+    }
+
+    function saveTransaction(e) {
+      e.preventDefault();
+      const subtotal = cart.reduce((total, item) => total + (item.price * item.quantity), 0);
+      const cashAmount = parseFloat(document.getElementById('input-cash-amount').value) || 0;
+      const customerName = document.getElementById('input-customer-name').value.trim() || 'Pelanggan Umum';
+
+      if (cart.length === 0) {
+        showNotification('Keranjang belanja masih kosong!', 'error');
+        return;
+      }
+
+      if (cashAmount < subtotal) {
+        showNotification('Uang pembayaran masih kurang!', 'error');
+        return;
+      }
+
+      // Record transaksi baru
+      const newTx = {
+        id: 'TX-' + Date.now(),
+        timestamp: new Date().toISOString(),
+        customer: customerName,
+        items: [...cart],
+        subtotal: subtotal,
+        paid: cashAmount,
+        change: cashAmount - subtotal
+      };
+
+      transactions.unshift(newTx);
+      showNotification('Transaksi berhasil disimpan!');
+
+      // Reset states
+      cart = [];
+      document.getElementById('input-cash-amount').value = '';
+      document.getElementById('input-customer-name').value = '';
+      
+      // Kembalikan ke panel menu di layar mobile
+      posMobileView = 'menu';
+      switchMobilePOSView('menu');
+
+      updateAppUI();
+    }
+
+    // --- 10. ATUR MENU ACTIONS ---
+    function setFormCategory(cat) {
+      formCategory = cat;
+      const btnDonut = document.getElementById('btn-category-donut');
+      const btnBeverage = document.getElementById('btn-category-beverage');
+
+      if (cat === 'donut') {
+        btnDonut.className = "py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-rose-50 text-rose-700 border-rose-300";
+        btnBeverage.className = "py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-white text-darkamber border-amber-200";
+      } else {
+        btnBeverage.className = "py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-rose-50 text-rose-700 border-rose-300";
+        btnDonut.className = "py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-white text-darkamber border-amber-200";
+      }
+    }
+
+    function handleMenuSubmit(e) {
+      e.preventDefault();
+      
+      const editId = document.getElementById('edit-item-id').value;
+      const nameInput = document.getElementById('input-menu-name').value.trim();
+      const priceInput = parseInt(document.getElementById('input-menu-price').value);
+
+      if (!nameInput || isNaN(priceInput) || priceInput <= 0) {
+        showNotification('Lengkapi nama dan harga produk dengan benar!', 'error');
+        return;
+      }
+
+      if (editId) {
+        // Mode Edit
+        menuItems = menuItems.map(item => {
+          if (item.id === editId) {
+            return { ...item, name: nameInput, price: priceInput, category: formCategory };
+          }
+          return item;
+        });
+        showNotification('Menu berhasil diperbarui!');
+        cancelMenuEdit();
+      } else {
+        // Mode Tambah Baru
+        const newItem = {
+          id: 'ITEM-' + Date.now(),
+          name: nameInput,
+          price: priceInput,
+          category: formCategory
+        };
+        menuItems.push(newItem);
+        showNotification('Menu baru berhasil disimpan!');
+      }
+
+      // Reset fields
+      document.getElementById('menu-form').reset();
+      setFormCategory('donut');
+      
+      updateAppUI();
+    }
+
+    function renderMenuSetupTable() {
+      const emptyMsg = document.getElementById('menu-db-empty');
+      const tableContainer = document.getElementById('menu-db-table-container');
+      const tableBody = document.getElementById('menu-db-table-body');
+
+      if (menuItems.length === 0) {
+        emptyMsg.classList.remove('hidden');
+        tableContainer.classList.add('hidden');
+        return;
+      }
+
+      emptyMsg.classList.add('hidden');
+      tableContainer.classList.remove('hidden');
+
+      let html = '';
+      menuItems.forEach(item => {
+        html += `
+          <tr class="hover:bg-amber-50/10 transition-colors">
+            <td class="p-4 font-semibold text-amber-800">
+              ${item.category === 'donut' ? '🍩 Donut' : '🥤 Minum'}
+            </td>
+            <td class="p-4 font-bold text-darkamber max-w-[120px] break-words">${item.name}</td>
+            <td class="p-4 font-extrabold text-darkamber">${formatIDR(item.price)}</td>
+            <td class="p-4 text-right space-x-1 whitespace-nowrap">
+              <button onclick="startEditMenu('${item.id}')" class="inline-flex items-center gap-1 bg-amber-50 text-amber-800 hover:bg-rose-50 hover:text-rose-600 px-2.5 py-1.5 rounded-lg border border-amber-200/40 transition-all font-bold text-[10px]">
+                <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
+                Edit
+              </button>
+              <button onclick="deleteMenuConfirm('${item.id}', '${item.name}')" class="inline-flex items-center gap-1 bg-rose-50 text-rose-700 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg border border-rose-100 transition-all font-bold text-[10px]">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                Hapus
+              </button>
+            </td>
+          </tr>
+        `;
+      });
+      tableBody.innerHTML = html;
+    }
+
+    function startEditMenu(itemId) {
+      const item = menuItems.find(i => i.id === itemId);
+      if (!item) return;
+
+      document.getElementById('edit-item-id').value = item.id;
+      document.getElementById('input-menu-name').value = item.name;
+      document.getElementById('input-menu-price').value = item.price;
+      setFormCategory(item.category);
+
+      // Ubah tampilan form title
+      document.getElementById('menu-form-title').innerText = "Edit Produk Menu";
+      document.getElementById('menu-form-desc').innerText = "Perbarui informasi produk terpilih";
+      document.getElementById('btn-submit-menu').innerText = "Simpan Perubahan";
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+
+      // Scroll halus ke form atas (terutama di HP)
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelMenuEdit() {
+      document.getElementById('edit-item-id').value = '';
+      document.getElementById('menu-form').reset();
+      setFormCategory('donut');
+
+      document.getElementById('menu-form-title').innerText = "Tambah Menu Jualan";
+      document.getElementById('menu-form-desc').innerText = "Daftarkan variasi donat atau minuman baru untuk POS kasir Anda";
+      document.getElementById('btn-submit-menu').innerText = "Simpan Menu";
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+    }
+
+    function deleteMenuConfirm(itemId, itemName) {
+      triggerConfirm(
+        'Hapus Menu Jualan',
+        `Apakah Anda yakin ingin menghapus "${itemName}" dari daftar menu cafe?`,
+        () => {
+          menuItems = menuItems.filter(i => i.id !== itemId);
+          // Hapus dari keranjang jika produk tersebut sedang dipilih
+          cart = cart.filter(c => c.id !== itemId);
+          showNotification('Menu berhasil dihapus.', 'info');
+          updateAppUI();
+        }
+      );
+    }
+
+    // --- 11. RIWAYAT TRANSAKSI ACTIONS ---
+    function getTodayTransactions() {
+      const todayStr = new Date().toDateString();
+      return transactions.filter(t => new Date(t.timestamp).toDateString() === todayStr);
+    }
+
+    function renderHistory() {
+      const todayTx = getTodayTransactions();
+      const emptyContainer = document.getElementById('history-empty-container');
+      const listContainer = document.getElementById('history-list');
+      const resetBtn = document.getElementById('btn-clear-history');
+
+      // KPIs
+      const revenue = todayTx.reduce((sum, t) => sum + t.subtotal, 0);
+      const billCount = todayTx.length;
+      const average = billCount > 0 ? (revenue / billCount) : 0;
+
+      document.getElementById('kpi-revenue').innerText = formatIDR(revenue);
+      document.getElementById('kpi-bill-count').innerText = billCount;
+      document.getElementById('kpi-average').innerText = formatIDR(average);
+
+      if (transactions.length === 0) {
+        emptyContainer.classList.remove('hidden');
+        listContainer.classList.add('hidden');
+        resetBtn.classList.add('hidden');
+        return;
+      }
+
+      emptyContainer.classList.add('hidden');
+      listContainer.classList.remove('hidden');
+      resetBtn.classList.remove('hidden');
+
+      let html = '';
+      transactions.forEach(tx => {
+        let itemsHtml = '';
+        tx.items.forEach(it => {
+          itemsHtml += `
+            <span class="inline-flex items-center bg-orange-50/60 text-[10px] font-bold text-orange-950 px-2 py-0.5 rounded-lg border border-orange-200/30">
+              ${it.name} (${it.quantity}x)
+            </span>
+          `;
+        });
+
+        const txTime = new Date(tx.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+        html += `
+          <div class="p-4 hover:bg-[#FCFBF7] transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div class="space-y-2 w-full sm:w-auto">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md">
+                  ${tx.id}
+                </span>
+                <span class="text-[10px] text-amber-800/70 font-semibold flex items-center gap-1">
+                  <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                  ${txTime}
+                </span>
+                <span class="text-xs font-black text-rose-500">• ${tx.customer}</span>
+              </div>
+              
+              <div class="flex flex-wrap gap-1.5">
+                ${itemsHtml}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto pt-2 sm:pt-0 border-t border-dashed border-orange-100/50 sm:border-0">
+              <div class="text-left sm:text-right">
+                <p class="text-[10px] text-amber-800/50 font-bold uppercase tracking-wider">TOTAL BILL</p>
+                <p class="text-sm font-black text-darkamber">${formatIDR(tx.subtotal)}</p>
+              </div>
+              <button onclick="deleteTransactionConfirm('${tx.id}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 p-2 rounded-xl border border-rose-100 transition-colors shrink-0">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      });
+
+      listContainer.innerHTML = html;
+    }
+
+    function deleteTransactionConfirm(txId) {
+      triggerConfirm(
+        'Batalkan Transaksi',
+        'Transaksi ini akan dihapus permanen dari sistem jurnal hari ini. Lanjutkan?',
+        () => {
+          transactions = transactions.filter(t => t.id !== txId);
+          showNotification('Transaksi berhasil dibatalkan.', 'info');
+          updateAppUI();
+        }
+      );
+    }
+
+    function clearAllTransactionsConfirm() {
+      triggerConfirm(
+        'Hapus Semua Riwayat',
+        'Apakah Anda yakin ingin menghapus seluruh riwayat transaksi hari ini? Data tidak dapat dipulihkan kembali.',
+        () => {
+          transactions = [];
+          showNotification('Semua riwayat berhasil dihapus', 'info');
+          updateAppUI();
+        },
+        'Ya, Hapus Semua'
+      );
+    }
+
+  </script>
+</body>
+</html>
